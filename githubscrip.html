@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cyber Wall 2088</title>
+
+<style>
+body{
+  margin:0;
+  background:black;
+  color:#0ff;
+  font-family:Courier New, monospace;
+  overflow:hidden;
+}
+header{
+  padding:12px;
+  border-bottom:1px solid #0ff;
+  box-shadow:0 0 15px #0ff;
+}
+#controls input{
+  background:black;
+  border:1px solid #0ff;
+  color:#0ff;
+  padding:6px;
+}
+button{
+  background:rgba(0,255,255,0.1);
+  border:1px solid #0ff;
+  color:#0ff;
+  padding:6px 10px;
+  cursor:pointer;
+}
+#wall{
+  position:relative;
+  height:85vh;
+  margin:10px;
+  border:2px solid #0ff;
+  box-shadow:0 0 25px #0ff inset;
+}
+.note{
+  position:absolute;
+  width:200px;
+  padding:10px;
+  border:1px solid #0ff;
+  border-radius:6px;
+  cursor:grab;
+  user-select:none;
+  background: rgba(0,255,255,0.1);
+}
+.delete{
+  float:right;
+  color:#f0f;
+  cursor:pointer;
+}
+/* Spotify Window */
+.owin{
+  position:absolute;
+  top:120px;
+  left:120px;
+  width:600px;
+  height:400px;
+  background:rgba(0,0,0,0.9);
+  border:2px solid #0ff;
+  box-shadow:0 0 30px #0ff;
+  border-radius:10px;
+  display:none;
+  z-index:999;
+}
+.app-titlebar{
+  background:linear-gradient(to right,#0ff,#f0f);
+  color:black;
+  padding:10px;
+  font-weight:bold;
+  cursor:grab;
+  display:flex;
+  justify-content:space-between;
+}
+.close-app{
+  background:red;
+  color:white;
+  padding:4px 10px;
+  cursor:pointer;
+}
+iframe{
+  width:100%;
+  height:calc(100% - 40px);
+  border:none;
+  background:black;
+}
+.dropdown{
+  position:absolute;
+  background:rgba(0,0,0,0.9);
+  border:1px solid #0ff;
+  box-shadow:0 0 20px #0ff;
+  display:none;
+  z-index:1000;
+}
+.dropdown button{
+  display:block;
+  width:100%;
+  padding:6px;
+  border:none;
+  background:transparent;
+  color:#0ff;
+  cursor:pointer;
+  text-align:left;
+}
+.dropdown button:hover{
+  background:rgba(0,255,255,0.2);
+}
+</style>
+
+</head>
+<body>
+
+<header>
+  <h2>CYBER WALL 2088</h2>
+  <div id="controls">
+    <input id="textInput" placeholder="Write a note...">
+    <button onclick="addNote()">Post</button>
+
+    <input id="urlText" placeholder="Paste Spotify URL...">
+    <button onclick="openSpotify()">Play</button>
+    <button onclick="showQuickPicks(this,'spotify')">Spotify Playlists</button>
+    <div id="spotify-picks" class="dropdown"></div>
+  </div>
+</header>
+
+<div id="wall"></div>
+
+<div id="spotifyWindow" class="owin">
+  <div class="app-titlebar">
+    <span>Spotify</span>
+    <span class="close-app" onclick="closeSpotify()">X</span>
+  </div>
+  <iframe id="spotifyEmbed" allow="encrypted-media" allowfullscreen></iframe>
+</div>
+
+<script>
+/* ---------- NOTES ---------- */
+let notes = JSON.parse(localStorage.getItem("cyberNotes")) || [];
+let idCounter = notes.length ? Math.max(...notes.map(n=>n.id)) + 1 : 1;
+
+const wall = document.getElementById("wall");
+const textInput = document.getElementById("textInput");
+
+function save(){ localStorage.setItem("cyberNotes", JSON.stringify(notes)); }
+
+function addNote(){
+  const t = textInput.value.trim();
+  if(!t) return;
+  notes.push({ id:idCounter++, text:t, x:100, y:100 });
+  textInput.value="";
+  save();
+  renderNotes();
+}
+
+function del(id){ notes = notes.filter(n=>n.id!==id); save(); renderNotes(); }
+
+function renderNotes(){
+  wall.innerHTML="";
+  notes.forEach(n=>{
+    const d=document.createElement("div");
+    d.className="note";
+    d.style.left=n.x+"px";
+    d.style.top=n.y+"px";
+    d.innerHTML=`<span class="delete" onclick="del(${n.id})">X</span>${n.text}`;
+    d.ondblclick=()=>{ const nt=prompt("Edit note:",n.text); if(nt!==null){ n.text=nt; save(); renderNotes(); } };
+    drag(d,n);
+    wall.appendChild(d);
+  });
+}
+
+function drag(el,obj){
+  el.onmousedown=e=>{
+    let sx=e.clientX, sy=e.clientY;
+    let ox=obj.x, oy=obj.y;
+    onmousemove=ev=>{
+      obj.x=ox+(ev.clientX-sx);
+      obj.y=oy+(ev.clientY-sy);
+      el.style.left=obj.x+"px";
+      el.style.top=obj.y+"px";
+    };
+    onmouseup=()=>{ onmousemove=null; save(); };
+  };
+}
+
+renderNotes();
+
+/* ---------- SPOTIFY ---------- */
+const spotifyPlaylists = [
+  {title:"Today's Top Hits", url:"https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"},
+  {title:"Chill Vibes", url:"https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO"},
+  {title:"RapCaviar", url:"https://open.spotify.com/playlist/37i9dQZF1DX0XUsuxWHRQd"},
+  {title:"Lofi Beats", url:"https://open.spotify.com/playlist/37i9dQZF1DX36yNLcTeJPk"},
+  {title:"Rock Classics", url:"https://open.spotify.com/playlist/37i9dQZF1DWXRqgorJj26U"},
+  {title:"Cyber Waves", url:"https://open.spotify.com/playlist/0aujNduR6PYyMHnOhcnKQ1"}
+];
+
+function showQuickPicks(btn,type){
+  const dd=document.getElementById(type+'-picks');
+  const r=btn.getBoundingClientRect();
+  document.querySelectorAll('.dropdown').forEach(d=>d.style.display='none');
+  dd.style.display=dd.style.display==='block'?'none':'block';
+  if(dd.style.display==='block'){
+    dd.innerHTML='';
+    spotifyPlaylists.forEach(p=>{
+      const b=document.createElement('button');
+      b.textContent=p.title; 
+      b.onclick=e=>{
+        e.stopPropagation();
+        document.getElementById('urlText').value=p.url;
+        openSpotify();
+        dd.style.display='none';
+      };
+      dd.appendChild(b);
+    });
+    dd.style.left=r.left+'px'; dd.style.top=(r.bottom+5)+'px'; dd.style.width=btn.offsetWidth+'px';
+  }
+}
+
+function openSpotify(){
+  const raw=document.getElementById('urlText').value.trim();
+  if(!raw || !/spotify\.com/.test(raw)) return;
+  const path=raw.split('spotify.com')[1].split('?')[0];
+  document.getElementById('spotifyEmbed').src=`https://open.spotify.com/embed${path}`;
+  document.getElementById('spotifyWindow').style.display='block';
+  makeDraggable(document.getElementById('spotifyWindow'));
+  document.getElementById('urlText').value='';
+}
+
+function closeSpotify(){
+  document.getElementById('spotifyWindow').style.display='none';
+  document.getElementById('spotifyEmbed').src='';
+}
+
+/* draggable windows */
+function makeDraggable(el){
+  const bar = el.querySelector(".app-titlebar");
+  let ox=0, oy=0;
+  bar.onmousedown=e=>{
+    ox = e.clientX - el.offsetLeft;
+    oy = e.clientY - el.offsetTop;
+    onmousemove = ev=>{
+      el.style.left = (ev.clientX-ox)+'px';
+      el.style.top = (ev.clientY-oy)+'px';
+    };
+    onmouseup = ()=>{ onmousemove=null; };
+  };
+}
+document.getElementById('urlText').addEventListener('keydown',e=>{if(e.key==='Enter')openSpotify();});
+</script>
+
+</body>
+</html>
